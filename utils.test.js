@@ -22,6 +22,26 @@ test('escapeHTML returns same string if no entities', () => {
     assert.strictEqual(escapeHTML('Safe String 123'), 'Safe String 123');
 });
 
+perf-optimize-hasanydata-8568821497073767904
+function hasAnyData(projectData) {
+    for (let sys in projectData) {
+        for (let item in projectData[sys]) return true;
+    }
+    return false;
+}
+
+test('hasAnyData returns false when projectData is empty', () => {
+    const projectData = { lighting: {}, cabling: {}, bms: {} };
+    assert.strictEqual(hasAnyData(projectData), false);
+});
+
+test('hasAnyData returns true when projectData contains items in any system', () => {
+    const projectDataWithLighting = { lighting: { fixture1: { quantity: 5 } }, cabling: {}, bms: {} };
+    assert.strictEqual(hasAnyData(projectDataWithLighting), true);
+
+    const projectDataWithBms = { lighting: {}, cabling: {}, bms: { sensor1: { quantity: 2 } } };
+    assert.strictEqual(hasAnyData(projectDataWithBms), true);
+
 test('formatNum rounds numbers to two decimal places', () => {
     assert.strictEqual(formatNum(12.3456), 12.35);
     assert.strictEqual(formatNum(12.344), 12.34);
@@ -36,4 +56,5 @@ test('formatNum handles string representations of numbers', () => {
 
 test('formatNum handles negative numbers', () => {
     assert.strictEqual(formatNum(-5.6789), -5.68);
+  main
 });
