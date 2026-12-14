@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#121212">
     <link rel="apple-touch-icon" href="icon.png">
 
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js" integrity="sha384-7hwyYzxURfZMLwHgvEKrYEmM5tX+1DVWK5iDR4R69bOQeY90Q8B8n9Cobuyqybhw" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
     <script src="utils.js"></script>
 
     <style>
@@ -176,19 +176,19 @@
             <p style="color: var(--text-secondary); margin-top: 5px;">Unified Multi-Discipline Tracking</p>
         </div>
         <div class="controls">
-            <button class="primary" style="background-color: #f5f5f5;" onclick="exportReport()" id="exportBtn" style="display: none;">Export Excel Report</button>
+            <button class="primary" style="background-color: #f5f5f5; display: none;" onclick="exportReport()" id="exportBtn">Export Excel Report</button>
             <button class="danger" onclick="clearData()" id="clearBtn" style="display: none;">Reset Project</button>
         </div>
     </div>
 
-    <div class="dashboard-container" id="dashboardContainer" style="display: none;">
-        <div class="chart-card">
+    <div class="dashboard-container" id="dashboardContainer">
+        <div class="chart-card" id="chartCard" style="display: none;">
             <h3 style="margin: 0 0 10px 0; color: var(--text-primary); font-size: 1rem;">Project Completion by System</h3>
             <canvas id="chart-overall"></canvas>
         </div>
 
-        <div class="upload-card">
-            <h3 style="margin-top: 0; color: var(--text-primary);">Add Equipment (BOM) or Restore Backup</h3>
+        <div class="upload-card" id="mainUploadCard">
+            <h3 id="uploadTitle" style="margin-top: 0; color: var(--text-primary);">Initialize Project or Restore Backup</h3>
             <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
                 <select id="uploadTargetSystem">
                     <option value="lighting">Lighting</option>
@@ -197,21 +197,8 @@
                 </select>
                 <input type="file" id="excelUpload" accept=".xlsx, .xls, .csv" />
             </div>
-            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0; margin-top: 15px;">Select the target discipline and upload a BOM. (If restoring an exported backup, the system ignores the dropdown and sorts automatically).</p>
+            <p id="uploadDesc" style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0; margin-top: 15px;">If restoring a previous project, simply select your exported Excel file above.</p>
         </div>
-    </div>
-
-    <div class="upload-card" id="initialUpload">
-        <h3 style="margin-top: 0;">Initialize Project or Restore Backup</h3>
-        <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
-            <select id="uploadTargetSystemInitial">
-                <option value="lighting">Lighting</option>
-                <option value="cabling">Structured Cabling</option>
-                <option value="bms">BMS</option>
-            </select>
-            <input type="file" id="excelUploadInitial" accept=".xlsx, .xls, .csv" />
-        </div>
-        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0; margin-top: 15px;">If restoring a previous project, simply select your exported Excel file above.</p>
     </div>
 
     <div class="view-control-bar" id="viewControlBar" style="display: none;">
@@ -261,8 +248,6 @@
             }
         };
 
-        const formatNum = (num) => parseFloat(Number(num).toFixed(2));
-
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
         }
@@ -308,7 +293,6 @@
         function saveData() { localStorage.setItem('deploymentTrackerData', JSON.stringify(projectData)); }
 
         document.getElementById('excelUpload').addEventListener('change', handleUpload);
-        document.getElementById('excelUploadInitial').addEventListener('change', handleUpload);
 
         function handleUpload(e) {
             const file = e.target.files[0];
@@ -338,16 +322,13 @@
                     alert("Master Project Backup Successfully Restored!");
 
                 } else {
-                    const targetSystem = e.target.id === 'excelUploadInitial'
-                        ? document.getElementById('uploadTargetSystemInitial').value
-                        : document.getElementById('uploadTargetSystem').value;
+                    const targetSystem = document.getElementById('uploadTargetSystem').value;
                     const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
                     processData(jsonData, targetSystem, false);
                     document.getElementById('activeSystemSelector').value = targetSystem;
                 }
 
                 document.getElementById('excelUpload').value = '';
-                document.getElementById('excelUploadInitial').value = '';
 
                 onSystemChange();
             };
@@ -513,8 +494,9 @@
         function renderUI() {
             const hasData = hasAnyData();
 
-            document.getElementById('initialUpload').style.display = hasData ? 'none' : 'block';
-            document.getElementById('dashboardContainer').style.display = hasData ? 'flex' : 'none';
+            document.getElementById('chartCard').style.display = hasData ? 'block' : 'none';
+            document.getElementById('uploadTitle').innerText = hasData ? 'Add Equipment (BOM) or Restore Backup' : 'Initialize Project or Restore Backup';
+            document.getElementById('uploadDesc').innerText = hasData ? 'Select the target discipline and upload a BOM. (If restoring an exported backup, the system ignores the dropdown and sorts automatically).' : 'If restoring a previous project, simply select your exported Excel file above.';
             document.getElementById('viewControlBar').style.display = hasData ? 'flex' : 'none';
             document.getElementById('exportBtn').style.display = hasData ? 'block' : 'none';
             document.getElementById('clearBtn').style.display = hasData ? 'block' : 'none';
@@ -545,8 +527,8 @@
             let tableHTML = `
                 <div class="table-card" style="border-top: 3px solid ${activeColor}">
                     <h3 style="color: ${activeColor}">
-                        <span>${activeSystemTitle}</span>
-                        <span style="color: var(--text-secondary); font-size: 0.9rem; align-self: flex-end; font-weight: normal;">Viewing: ${activePhaseTitle}</span>
+                        <span>${escapeHTML(activeSystemTitle)}</span>
+                        <span style="color: var(--text-secondary); font-size: 0.9rem; align-self: flex-end; font-weight: normal;">Viewing: ${escapeHTML(activePhaseTitle)}</span>
                     </h3>
                     <div style="overflow-x: auto;">
                         <table>
@@ -566,7 +548,11 @@
 
             let rows = [];
             if (Object.keys(activeData).length === 0) {
+              perf/array-join-dom-generation-14109717356680792790
                 rows.push(`<tr><td colspan="7" style="text-align:center; padding: 30px; color: var(--text-secondary)">No equipment loaded for ${activeSystemTitle} yet. Upload a BOM above.</td></tr>`);
+
+                tableHTML += `<tr><td colspan="7" style="text-align:center; padding: 30px; color: var(--text-secondary)">No equipment loaded for ${escapeHTML(activeSystemTitle)} yet. Upload a BOM above.</td></tr>`;
+              main
             } else {
                 for (const [model, item] of Object.entries(activeData)) {
                     let qty = formatNum(item.quantity);
